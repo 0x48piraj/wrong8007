@@ -405,6 +405,57 @@ static int cmd_usb_list(int argc, char **argv)
 }
 
 /*
+ * Lists the power supplies the power trigger can watch.
+ */
+static int cmd_power_list(int argc, char **argv)
+{
+    for (int i = 0; i < argc; i++) {
+        if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+            fprintf(stderr,
+                "usage: wrong8007ctl power-list\n"
+                "\n"
+                "  Lists power supplies that report an online state, for the\n"
+                "  power_supply parameter (for example power_supply=AC).\n");
+            return 0;
+        }
+        die("unexpected argument: %s", argv[i]);
+    }
+
+    DIR *d = opendir("/sys/class/power_supply");
+    if (!d) {
+        printf("No power supplies found.\n");
+        return 0;
+    }
+
+    int found = 0;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        char path[SYSFS_PATH_MAX], type[32] = {0}, online[8] = {0};
+
+        if (ent->d_name[0] == '.')
+            continue;
+
+        snprintf(path, sizeof(path), "/sys/class/power_supply/%s/type", ent->d_name);
+        if (read_sysfs_line(path, type, sizeof(type)) != 0 || !strcmp(type, "Battery"))
+            continue;
+
+        snprintf(path, sizeof(path), "/sys/class/power_supply/%s/online", ent->d_name);
+        if (read_sysfs_line(path, online, sizeof(online)) != 0)
+            continue;
+
+        printf("%-16s  type %-8s  %s\n", ent->d_name, type,
+               strcmp(online, "0") ? "online" : "offline");
+        found++;
+    }
+    closedir(d);
+
+    if (!found)
+        printf("No power supplies with an online state found.\n");
+
+    return 0;
+}
+
+/*
  * Registered userspace commands.
  *
  * Each command owns its argument parsing and description.
@@ -424,6 +475,11 @@ static const struct command commands[] = {
         .name = "usb-list",
         .run = cmd_usb_list,
         .description = "List removable USB devices",
+    },
+    {
+        .name = "power-list",
+        .run = cmd_power_list,
+        .description = "List power supplies for the power trigger",
     },
 };
 
