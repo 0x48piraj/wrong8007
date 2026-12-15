@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: linux-${{ matrix.kernel }}
-          key: kernel-prepared-${{ matrix.kernel }}-${{ matrix.runner }}-v2
+          key: kernel-prepared-${{ matrix.kernel }}-${{ matrix.runner }}-v3
 
       - name: download and prepare kernel ${{ matrix.kernel }}
         if: steps.cache.outputs.cache-hit != 'true'
@@ -47,22 +47,23 @@ jobs:
           curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x/linux-$v.tar.xz" | tar -xJ
           cd "linux-$v"
           make -s defconfig
-          ./scripts/config -e MODULES -e MODULE_UNLOAD -e NETFILTER -e USB -e INPUT -e VT
+          ./scripts/config -e MODULES -e MODULE_UNLOAD -e NETFILTER -e USB -e INPUT -e VT -e POWER_SUPPLY
           make -s olddefconfig
           make -s -j"$(nproc)" modules_prepare
 
       - name: build every feature profile
         run: |
           kdir=$PWD/linux-${{ matrix.kernel }}
-          for profile in all keyboard usb network; do
+          triggers="KEYBOARD USB NETWORK POWER"
+          for profile in all $triggers; do
             echo "::group::profile $profile"
             rm -f .config
             cp configs/defconfig .config
-            case $profile in
-              keyboard) sed -i 's/^CONFIG_WRONG8007_USB=y/# CONFIG_WRONG8007_USB is not set/;s/^CONFIG_WRONG8007_NETWORK=y/# CONFIG_WRONG8007_NETWORK is not set/' .config ;;
-              usb)      sed -i 's/^CONFIG_WRONG8007_KEYBOARD=y/# CONFIG_WRONG8007_KEYBOARD is not set/;s/^CONFIG_WRONG8007_NETWORK=y/# CONFIG_WRONG8007_NETWORK is not set/' .config ;;
-              network)  sed -i 's/^CONFIG_WRONG8007_KEYBOARD=y/# CONFIG_WRONG8007_KEYBOARD is not set/;s/^CONFIG_WRONG8007_USB=y/# CONFIG_WRONG8007_USB is not set/' .config ;;
-            esac
+            if [ "$profile" != all ]; then
+              for t in $triggers; do
+                [ "$t" = "$profile" ] || sed -i "s/^CONFIG_WRONG8007_$t=y/# CONFIG_WRONG8007_$t is not set/" .config
+              done
+            fi
             make clean KDIR="$kdir" >/dev/null
             # modules_prepare does not generate Module.symvers
             make build KDIR="$kdir" KBUILD_MODPOST_WARN=1 WB_EXTRA_CFLAGS=-Werror

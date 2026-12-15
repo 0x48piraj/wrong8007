@@ -8,6 +8,7 @@ let
   '';
   params = "options wrong8007 exec=${payload} match_port=4242";
   writeParams = "install -m 0600 /dev/null /etc/wrong8007/wrong8007.conf && echo '${params}' > /etc/wrong8007/wrong8007.conf";
+  powerParams = "options wrong8007 exec=${payload} power_supply=test_ac";
 in
 {
   name = "wrong8007";
@@ -60,6 +61,20 @@ in
     with subtest("stopping the service unloads the module"):
         machine.succeed("systemctl stop wrong8007.service")
         machine.fail("grep -q '^wrong8007 ' /proc/modules")
+
+    with subtest("unplugging the charger runs the payload once"):
+        machine.succeed("modprobe test_power")
+        machine.succeed("echo '${powerParams}' > /etc/wrong8007/wrong8007.conf")
+        machine.succeed("wrong8007-params check")
+        machine.succeed("systemctl start wrong8007.service")
+        machine.succeed("test ! -e /run/wb-fired")
+        machine.succeed("echo off > /sys/module/test_power/parameters/ac_online")
+        machine.wait_until_succeeds("test \"$(wc -l < /run/wb-fired)\" = 1")
+        machine.succeed("echo on > /sys/module/test_power/parameters/ac_online")
+        machine.succeed("echo off > /sys/module/test_power/parameters/ac_online")
+        machine.sleep(1)
+        machine.succeed("test \"$(wc -l < /run/wb-fired)\" = 1")
+        machine.succeed("systemctl stop wrong8007.service")
 
     with subtest("a profile without the network trigger"):
         nonetwork.wait_for_unit("multi-user.target")

@@ -34,7 +34,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/linux-${{ env.KERNEL }}
-          key: codeql-kernel-${{ env.KERNEL }}-v1
+          key: codeql-kernel-${{ env.KERNEL }}-v2
 
       - name: download and prepare the kernel tree
         if: steps.cache.outputs.cache-hit != 'true'
@@ -43,7 +43,7 @@ jobs:
           curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$KERNEL.tar.xz" | tar -xJ
           cd "linux-$KERNEL"
           make -s defconfig
-          ./scripts/config -e MODULES -e MODULE_UNLOAD -e NETFILTER -e USB -e INPUT -e VT
+          ./scripts/config -e MODULES -e MODULE_UNLOAD -e NETFILTER -e USB -e INPUT -e VT -e POWER_SUPPLY
           make -s olddefconfig
           make -s -j"$(nproc)" modules_prepare
 
