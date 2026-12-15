@@ -601,3 +601,23 @@ Therefore:
 > If no packet from `heartbeat_host` is observed before `heartbeat_timeout` expires after module initialization, the heartbeat trigger can activate even if no heartbeat was ever received.
 
 This behavior should be considered when configuring the module on systems where the heartbeat source may be unavailable during boot or startup.
+
+### Power trigger
+
+The power trigger registers with the power supply notifier chain:
+
+```c
+power_supply_reg_notifier(&power_nb);
+```
+
+`init()` checks `power_supply` with `power_supply_get_by_name()`. A missing supply, a battery or a supply without an online property fails the load.
+
+The trigger keeps the supply's name, not a reference. Every read looks the supply up and puts it right away. A held reference would make `power_supply_unregister()` warn when the driver goes away and leave later reads calling into it. A supply that registers again under the same name stays watched.
+
+The chain is atomic on older kernels and blocking on newer ones. The callback therefore never reads the supply. It compares the notifying supply's name and queues one delayed work item for `PSY_EVENT_PROP_CHANGED`. The work item reads `POWER_SUPPLY_PROP_ONLINE` in process context, since reading it can sleep (ACPI evaluates `_PSR`). A failed read is retried a few times per notification, then logged once.
+
+`init()` reads the state again after registering the notifier. A change in between sent no notification and queues the work item itself.
+
+The work item compares the state with the last stable one. Every change becomes the new stable state. A change that matches `power_event` also calls `wrong8007_activate()`. An unplug therefore fires only after the supply was seen online. A notification that leaves the state unchanged does nothing.
+
+A work item never runs concurrently with itself. The state needs no lock. `exit()` unregisters the notifier, then cancels the work item with `cancel_delayed_work_sync()`.

@@ -27,6 +27,7 @@ body:
         - label: Keyboard
         - label: USB
         - label: Network
+        - label: Power
         - label: New trigger
         - label: Core or tooling only
 

@@ -29,6 +29,7 @@ body:
         - label: Keyboard
         - label: USB
         - label: Network
+        - label: Power
         - label: Core or tooling only
 
   - type: input

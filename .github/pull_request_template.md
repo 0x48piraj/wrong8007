@@ -15,6 +15,7 @@
 - [ ] Keyboard
 - [ ] USB
 - [ ] Network
+- [ ] Power
 - [ ] New trigger
 - [ ] Core or tooling only
 
