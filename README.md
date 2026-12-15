@@ -20,7 +20,11 @@ Systems can be seized, inspected, or tampered with in seconds. By then, the oppo
 Wrong Boot exists for those situations. It monitors predefined conditions from within the kernel and executes the response you chose _before that moment arrived_.
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/d5a0bb9e-a23e-46f8-af5f-bb8e01277dca" alt="demo gif">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/0x48piraj/wrong8007/master/docs/demo-still.png">
+    <source type="image/avif" srcset="https://raw.githubusercontent.com/0x48piraj/wrong8007/master/docs/demo.avif">
+    <img alt="Wrong Boot demo: install the package on Debian, arm the network trigger, send the packet from another machine, the kernel log shows the match and the payload powers the box off" src="https://raw.githubusercontent.com/0x48piraj/wrong8007/master/docs/demo-still.png" width="100%">
+  </picture>
 </p>
 
 <p align="center">
