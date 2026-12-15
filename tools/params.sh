@@ -230,10 +230,12 @@ if [ -n "$parms" ]; then
     kbd=$(has_parm phrase)
     usb=$(has_parm usb_devices)
     net=$(has_parm match_port)
+    pwr=$(has_parm power_supply)
 else
     kbd=$(get_bool WRONG8007_KEYBOARD)
     usb=$(get_bool WRONG8007_USB)
     net=$(get_bool WRONG8007_NETWORK)
+    pwr=$(get_bool WRONG8007_POWER)
 fi
 
 tokens=$(tokenize) || {
@@ -253,6 +255,8 @@ match_payload=
 hb_host=
 hb_interval=
 hb_timeout=
+power_supply=
+power_event=
 
 # Reject parameters for disabled trigger backends
 need() {
@@ -282,7 +286,8 @@ while IFS= read -r tok; do
     if [ "$has_val" -eq 0 ] && [ "$key" != whitelist ]; then
         case "$key" in
             exec|phrase|usb_devices|match_mac|match_ip|match_port|match_payload|\
-                heartbeat_host|heartbeat_interval|heartbeat_timeout)
+                heartbeat_host|heartbeat_interval|heartbeat_timeout|power_supply|\
+                power_event)
                 err "parameter '$key' has no value"
                 ;;
             *)
@@ -322,6 +327,8 @@ while IFS= read -r tok; do
         heartbeat_host) need "$key" "$net" network NETWORK; hb_host=$val ;;
         heartbeat_interval) need "$key" "$net" network NETWORK; hb_interval=$val ;;
         heartbeat_timeout) need "$key" "$net" network NETWORK; hb_timeout=$val ;;
+        power_supply) need "$key" "$pwr" power POWER; power_supply=$val ;;
+        power_event) need "$key" "$pwr" power POWER; power_event=$val ;;
         *) err "unknown parameter '$key'; the kernel would ignore it" ;;
     esac
 done <<EOF
@@ -420,6 +427,41 @@ if [ "$net" = y ]; then
        { [ -n "$match_port" ] && [ "$match_port" != 0 ]; }; then
         armed="$armed network"
     fi
+fi
+
+if [ -n "$power_supply" ]; then
+    psy=/sys/class/power_supply/$power_supply
+    case "$power_supply" in
+        */*|.|..) err "invalid power_supply: $power_supply" ;;
+        *)
+            # The adapter's driver may still be probing at boot
+            waited=0
+            while [ ! -e "$psy" ] && [ "$waited" -lt 10 ]; do
+                [ "$waited" -gt 0 ] || echo "waiting for power supply $power_supply"
+                sleep 1
+                waited=$((waited + 1))
+            done
+            if [ ! -e "$psy" ]; then
+                err "no power supply named $power_supply (wrong8007ctl power-list shows them)"
+            elif [ "$(cat "$psy/type" 2>/dev/null)" = Battery ]; then
+                err "power_supply must name a charger or adapter, not a battery: $power_supply"
+            elif ! cat "$psy/online" >/dev/null 2>&1; then
+                err "power supply $power_supply reports no online state"
+            fi
+            ;;
+    esac
+    [ "$pwr" = y ] && armed="$armed power"
+fi
+
+if [ -n "$power_event" ]; then
+    case "$power_event" in
+        unplug|plug|any) ;;
+        *) err "power_event must be unplug, plug or any" ;;
+    esac
+fi
+
+if [ -z "$power_supply" ] && [ -n "$power_event" ]; then
+    warn "power_event is set but power_supply is empty; it has no effect"
 fi
 
 if [ -z "$armed" ]; then

@@ -96,6 +96,7 @@ fi
 kbd=$(get_bool WRONG8007_KEYBOARD)
 usb=$(get_bool WRONG8007_USB)
 net=$(get_bool WRONG8007_NETWORK)
+pwr=$(get_bool WRONG8007_POWER)
 wl=$(get_bool WRONG8007_WHITELIST)
 dbg=$(get_bool WRONG8007_DEBUG)
 
@@ -112,12 +113,13 @@ if [ "$SUMMARY" -eq 1 ]; then
         echo "  usb trigger:      off"
     fi
     echo "  network trigger:  $(onoff "$net")"
+    echo "  power trigger:    $(onoff "$pwr")"
     echo "  debug logging:    $(onoff "$dbg")"
     echo "  trigger values are load-time parameters; see configs/wrong8007.conf.example"
 fi
 
-if [ "$kbd$usb$net" = "nnn" ]; then
-    echo "error: no trigger is enabled (enable at least one of keyboard, USB or network)"
+if [ "$kbd$usb$net$pwr" = "nnnn" ]; then
+    echo "error: no trigger is enabled (enable at least one of keyboard, USB, network or power)"
     echo ""
     echo "Wrong Boot build configuration is invalid."
     exit 1

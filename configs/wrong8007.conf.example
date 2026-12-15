@@ -28,3 +28,7 @@
 #options wrong8007 match_ip=192.168.1.50
 #options wrong8007 match_port=1234 match_payload="magicstring"
 #options wrong8007 heartbeat_host=192.168.1.1 heartbeat_interval=10 heartbeat_timeout=30
+
+# Power trigger (requires CONFIG_WRONG8007_POWER). EVENT is unplug, plug or any.
+# wrong8007ctl power-list shows the supplies.
+#options wrong8007 power_supply=AC power_event=unplug

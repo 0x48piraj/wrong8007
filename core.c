@@ -67,6 +67,10 @@ extern struct wrong8007_trigger usb_trigger;
 extern struct wrong8007_trigger network_trigger;
 #endif
 
+#if IS_ENABLED(CONFIG_WRONG8007_POWER)
+extern struct wrong8007_trigger power_trigger;
+#endif
+
 /*
  * Trigger interface contract:
  *
@@ -89,6 +93,10 @@ static struct wrong8007_trigger *triggers[] = {
 
 #if IS_ENABLED(CONFIG_WRONG8007_NETWORK)
     REGISTER_TRIGGER(network_trigger),
+#endif
+
+#if IS_ENABLED(CONFIG_WRONG8007_POWER)
+    REGISTER_TRIGGER(power_trigger),
 #endif
 };
 

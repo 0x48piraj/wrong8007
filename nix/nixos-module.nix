@@ -23,6 +23,7 @@ let
     ${option "USB" cfg.triggers.usb}
     ${option "WHITELIST" cfg.triggers.whitelist}
     ${option "NETWORK" cfg.triggers.network}
+    ${option "POWER" cfg.triggers.power}
     ${option "DEBUG" cfg.debug}
   '';
 
@@ -53,6 +54,11 @@ in
         type = types.bool;
         default = true;
         description = "Compile in the network trigger (magic packet and heartbeat).";
+      };
+      power = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Compile in the power supply trigger.";
       };
     };
 
@@ -85,7 +91,7 @@ in
   config = mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.triggers.keyboard || cfg.triggers.usb || cfg.triggers.network;
+        assertion = cfg.triggers.keyboard || cfg.triggers.usb || cfg.triggers.network || cfg.triggers.power;
         message = "services.wrong8007 needs at least one trigger.";
       }
       {

@@ -66,6 +66,16 @@ config WRONG8007_NETWORK
       The conditions come from the match_* and heartbeat_* module
       parameters.
 
+config WRONG8007_POWER
+    bool "Power trigger"
+    default y
+    help
+      Compile in the power supply trigger.
+
+      It activates when the supply named in the "power_supply" module
+      parameter goes offline or online, for example when the charger is
+      unplugged. The power_event module parameter sets the event.
+
 menu "Diagnostics"
 
 config WRONG8007_DEBUG
