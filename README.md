@@ -30,6 +30,8 @@ Wrong Boot exists for those situations. It monitors predefined conditions from w
 <p align="center">
   <a href="#usage">Installation</a>
   &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+  <a href="docs/triggers/README.md">Triggers</a>
+  &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
   <a href="docs/security-model.md">Security model</a>
   &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
   <a href="docs/manifesto.md">Philosophy</a>
@@ -115,7 +117,7 @@ Install the module:
 make install
 ```
 
-Load it (this checks the parameters first):
+Load it:
 
 ```bash
 make load-installed
@@ -199,7 +201,7 @@ The service validates the parameters then loads the module with:
 modprobe -C /etc/wrong8007/wrong8007.conf wrong8007
 ```
 
-Order the service after the network when you use the [heartbeat](#heartbeat). Run `sudo systemctl edit wrong8007` and add:
+Order the service after the network when you use the [heartbeat](docs/triggers/network.md#heartbeat). Run `sudo systemctl edit wrong8007` and add:
 
 ```ini
 [Unit]
@@ -257,139 +259,18 @@ The kernel log shows whether the payload started. A payload that fails to start 
 
 Trigger values such as the phrase and the payload string never appear in the kernel log.
 
-## Keyboard-based trigger
+## Triggers
 
-The `wrong8007` module can trigger actions when a specific **phrase** is typed on the keyboard.
+Each trigger is compiled in through the build profile and armed by its load parameters.
 
-* **Case-sensitive** matching. `"nuke"` is different from `"NUKE"`.
-* Matches **exactly** as typed, without ignoring spaces or punctuation.
-* Phrases with a repeated beginning match too (`"aab"` typed as `"aaab"`).
-* Phrases hold up to 128 bytes.
+| Trigger | Fires when | Armed by |
+|---|---|---|
+| [Keyboard](docs/triggers/keyboard.md) | A set phrase is typed | `phrase` |
+| [USB](docs/triggers/usb.md) | A listed device is inserted or removed (any other device in whitelist mode) | `usb_devices`, `whitelist` |
+| [Network](docs/triggers/network.md) | A matching IPv4 packet arrives or the heartbeat stops | `match_mac`, `match_ip`, `match_port`, `match_payload`, `heartbeat_*` |
+| [Power](docs/triggers/power.md) | A power supply goes offline or comes online | `power_supply`, `power_event` |
 
-```
-options wrong8007 exec=/usr/local/sbin/wipe phrase="correct horse battery"
-```
-
-#### Limitations
-
-* Matches the characters the kernel's console keymap resolves keys to. X11 and Wayland layouts don't change them. Keep the console keymap on the layout you type with (`localectl set-keymap`).
-* Each key must resolve to a single Latin-1 character. Special keys (Shift, Ctrl, arrows and F-keys) are ignored.
-* Dead-key and Compose compositions are invisible to the keyboard notifier and cannot be matched.
-* Requires the phrase to be typed **without mistakes**. A wrong key restarts the match.
-* Does not capture keys from remote sessions.
-
-> [!CAUTION]
-> The phrase fires wherever you type it. That includes desktop applications, terminals and login prompts. Pick a phrase you never type by accident.
-
-## USB-based triggers
-
-USB triggers react to insertion, removal or both for one or more devices. A device is named by its **Vendor ID (VID)** and **Product ID (PID)**. `lsusb` and `./tools/wrong8007ctl usb-list` show them.
-
-A rule reads `VID:PID[:EVENT]` and a list holds up to 16 rules separated by commas. VID and PID are 1 to 4 hex digits with an optional `0x`. EVENT is `insert`, `eject` or `any` in lowercase and defaults to `any`.
-
-```
-options wrong8007 usb_devices=1234:5678                     # insert or removal
-options wrong8007 usb_devices=1234:5678:eject               # removal only
-options wrong8007 usb_devices=1234:5678:insert,abcd:ef00:any
-```
-
-#### Device matching modes
-
-* `whitelist=0` _(default)_: listed devices trigger execution and every other device is ignored.
-* `whitelist=1`: listed devices are ignored and any other add or remove event triggers execution.
-
-`CONFIG_WRONG8007_WHITELIST` sets the default at build time.
-
-> [!CAUTION]
-> Whitelist mode is intentionally broad. List every internal USB device (webcam, Bluetooth, fingerprint reader and hubs). Ordinary hotplug and resume from suspend can trigger execution otherwise.
-
-> [!NOTE]
-> An invalid rule stops the module from loading. Without rules the USB trigger stays disabled.
-
-## Network-based triggers
-
-The network trigger inspects incoming IPv4 packets. Every `match_` condition you set must hold for the same packet. The [heartbeat](#heartbeat) works on its own.
-
-| Parameter | Matches |
-|---|---|
-| `match_mac=aa:bb:cc:dd:ee:ff` | Source MAC (12 hex digits or six pairs joined by `:` or `-`) |
-| `match_ip=192.168.1.1` | Source IPv4 address |
-| `match_port=1234` | TCP or UDP source or destination port |
-| `match_payload=MAGIC` | String anywhere in the TCP or UDP payload (up to 512 bytes) |
-
-#### Magic packet
-
-A single UDP packet with a known payload acts as a remote kill switch:
-
-```
-options wrong8007 exec=/usr/local/sbin/wipe match_port=1234 match_payload=MAGIC
-```
-
-Build the companion tool:
-
-```bash
-make -C tools
-```
-
-Send the packet from another machine:
-
-```bash
-./tools/wrong8007ctl send <target-ip> 1234 MAGIC
-```
-
-#### Heartbeat
-
-The trigger fires when no packet from `heartbeat_host` arrives within `heartbeat_timeout` seconds:
-
-```
-options wrong8007 exec=/usr/local/sbin/wipe heartbeat_host=192.168.1.1 heartbeat_interval=10 heartbeat_timeout=30
-```
-
-Any IPv4 packet from that host counts. Run this on the host to send heartbeats on purpose:
-
-```bash
-./tools/wrong8007ctl heartbeat <target-ip> 1234 -i 10
-```
-
-> [!NOTE]
-> The timeout starts counting at load. The trigger fires when no heartbeat arrives within `heartbeat_timeout` seconds of loading (for example during boot). [Order the service after the network](#install-with-dkms) so the timeout starts once the network is up.
-
-> [!NOTE]
-> #### MAC and IP-only triggers
-> A MAC-only or IP-only trigger fires on the first IPv4 packet from that device, routine traffic included. On a network where the device is already active that can happen right after load.
->
-> They suit air-gapped or controlled environments, proximity-based activation and triggers that rely on a trusted device appearing. Prefer **payload-based triggers** when you want control over activation.
-
-## Power-based trigger
-
-The power trigger watches one power supply (usually the charger) and fires when it goes offline. Someone grabs the laptop, the cable pulls out and the payload runs.
-
-`wrong8007ctl power-list` shows the supplies it can watch:
-
-```bash
-./tools/wrong8007ctl power-list
-```
-
-Name one with `power_supply`:
-
-```
-options wrong8007 power_supply=AC                         # charger unplugged
-options wrong8007 power_supply=AC power_event=plug        # charger plugged in
-```
-
-* `power_event` is `unplug` _(default)_, `plug` or `any`.
-* Only a change after load counts. A supply that is offline at load fires once it has been plugged in and unplugged again.
-* The supply must exist at load and report an online state. Batteries are refused. At boot `wrong8007-params` waits up to 10 seconds for the adapter's driver to register it.
-* A change while the machine sleeps counts once it resumes if the driver reports it. The ACPI adapter does.
-
-> [!TIP]
-> Load the module once the charger is in and stop it before you unplug the charger yourself (`sudo systemctl stop wrong8007`).
-
-#### Limitations
-
-* The trigger fires on the first offline reading. A worn plug or a bumped connector that drops the supply for a moment fires it too.
-* A drop so short that the supply is back online before the trigger reads it goes unseen.
-* A supply that disappears cannot be read. The trigger logs a warning and watches it again once it comes back under the same name.
+Every trigger page lists its examples and its limits. Read the limits before you rely on a trigger.
 
 ## Contributing
 

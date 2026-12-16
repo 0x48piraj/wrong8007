@@ -47,7 +47,7 @@ make remove
 
 - [ ] Code matches the existing style (kernel conventions, 4-space indentation)
 - [ ] New parameters are validated in `init()` and checked by `wrong8007-params`
-- [ ] README and `configs/wrong8007.conf.example` cover new or changed parameters
+- [ ] The trigger page in `docs/triggers/` (with its limits) and `configs/wrong8007.conf.example` cover new or changed parameters
 - [ ] No trigger values or payload path in the kernel log
 
 ## Breaking changes
