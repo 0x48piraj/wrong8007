@@ -44,7 +44,7 @@ Any IPv4 packet from that host counts. Run this on the host to send heartbeats o
 ```
 
 > [!NOTE]
-> The timeout starts counting at load. The trigger fires when no heartbeat arrives within `heartbeat_timeout` seconds of loading (for example during boot). [Order the service after the network](../../README.md#install-with-dkms) so the timeout starts once the network is up.
+> The timeout starts counting at load. The trigger fires when no heartbeat arrives within `heartbeat_timeout` seconds of loading (for example during boot). [Order the service after the network](../install.md#install-with-dkms) so the timeout starts once the network is up.
 
 > [!NOTE]
 > #### MAC and IP-only triggers

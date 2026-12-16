@@ -28,7 +28,7 @@ Wrong Boot exists for those situations. It monitors predefined conditions from w
 </p>
 
 <p align="center">
-  <a href="#usage">Installation</a>
+  <a href="docs/install.md">Installation</a>
   &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
   <a href="docs/triggers/README.md">Triggers</a>
   &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
@@ -38,7 +38,7 @@ Wrong Boot exists for those situations. It monitors predefined conditions from w
 </p>
 
 * **Kernel-space monitoring**: Trigger conditions are evaluated directly by kernel subsystem hooks rather than by a userspace polling daemon.
-* **Pluggable trigger framework**: Phrase detection, USB events, network packets, power supply changes all extendable by design.
+* **Pluggable trigger framework**: Keyboard phrases, USB devices, network packets and power supplies. New triggers plug into the same core.
 * **Operator-defined execution**: Run any script or binary, from data wipes to custom logic.
 * **Fail-closed design**: Invalid configurations prevent module load rather than causing undefined behavior.
 
@@ -48,199 +48,60 @@ Wrong Boot separates trigger detection from execution. Triggers only report that
 
 Further design rationale is documented in the [design philosophy](docs/manifesto.md). The project's trust boundaries and security assumptions are described in the [security model](docs/security-model.md).
 
-## Usage
+## Quick start
 
-You need **root** on the machine and the headers for your running kernel (`linux-headers` on Arch, `linux-headers-$(uname -r)` on Debian and Ubuntu). Kernels built with BTF (Arch, Fedora and recent Ubuntu) also need `pahole` (`dwarves` on Debian and Ubuntu).
-
-Configuration has two parts and they stay apart on purpose.
-
-| Part | What it holds | Where it lives | Secret |
-|---|---|---|---|
-| **Build profile** | Triggers compiled into the module | `.config` (Kconfig) | No |
-| **Load parameters** | Phrase, USB rules, network matches and payload path | `/etc/wrong8007/wrong8007.conf` with mode `0600` | Yes |
-
-Nothing secret is compiled into the module or written to the source tree.
-
-### 1. Build the module
-
-Clone the repository:
-
-```bash
-git clone https://github.com/0x48piraj/wrong8007.git
-cd wrong8007/
-```
-
-Build it with every trigger:
-
-```bash
-make
-```
-
-Run `make menuconfig` to compile in only the triggers you use. Needs [Kconfiglib](https://github.com/ulfalizer/Kconfiglib) (`pip install kconfiglib`). Editing `.config` and running `make` works too (`make defconfig` writes one with every trigger). A trigger you leave out adds no code to your kernel.
-
-### 2. Write the parameters
-
-Install the parameter template (readable by root only):
-
-```bash
-make params-init
-```
-
-Fill it in:
-
-```bash
-sudoedit /etc/wrong8007/wrong8007.conf
-```
-
-Check it against your build:
-
-```bash
-make params-check
-```
-
-`exec` is required. It's the **absolute canonical path** to an executable file. The kernel runs that file directly without a shell. The executable runs with root privileges.
-
-Scripts need _shebang_ and the payload takes no arguments. The other options arm the triggers below. `configs/wrong8007.conf.example` shows every option.
-
-`params-check` refuses anything the kernel would reject or quietly ignore. That covers unknown names, values for triggers that aren't compiled in and a configuration that arms no trigger.
-
-The check reads the triggers from the module `make` built. A trigger whose kernel subsystem is missing is left out of that module with a warning during the build. Its parameters then fail the check. Before the first build the check goes by `.config`.
-
-> [!IMPORTANT]
-> Keep the parameters out of `/etc/modprobe.d`. Initramfs tools copy that directory into the boot image. The image is often readable by every user and `/boot` is usually left unencrypted.
-
-### 3. Install and load
-
-Install the module:
-
-```bash
-make install
-```
-
-Load it:
-
-```bash
-make load-installed
-```
-
-It checks the parameters against the installed module and runs `modprobe -C /etc/wrong8007/wrong8007.conf wrong8007`. A plain `modprobe wrong8007` reads no parameters and the module refuses to load.
-
-`make load` loads the module you just built without installing it. It's meant for development. It passes the parameters on the `insmod` command line where other users can briefly see them in the process list.
-
-### Arch Linux
-
-Build and install the packages from the PKGBUILD in this repository. pacman then builds the module for every installed kernel that has its headers:
-
-```bash
-cd packaging/arch
-makepkg -si
-```
-
-### Debian and Ubuntu
-
-Download `wrong8007-dkms` and `wrong8007-utils` from the [latest release](https://github.com/0x48piraj/wrong8007/releases/latest), then install them with the headers of your running kernel:
+You need **root** on the machine and the headers for your running kernel. On Debian 12, Ubuntu 22.04 or newer download `wrong8007-dkms` and `wrong8007-utils` from the [latest release](https://github.com/0x48piraj/wrong8007/releases/latest), then install them:
 
 ```bash
 sudo apt install linux-headers-$(uname -r) ./wrong8007-dkms_*_all.deb ./wrong8007-utils_*.deb
 ```
 
-DKMS builds the module now and again for every kernel you install later. The packages work on Debian 12 and Ubuntu 22.04 or newer.
-
-### NixOS
-
-Add the flake to your system configuration and enable the service:
-
-```nix
-{
-  inputs.wrong8007.url = "github:0x48piraj/wrong8007";
-
-  outputs = { nixpkgs, wrong8007, ... }: {
-    nixosConfigurations.host = nixpkgs.lib.nixosSystem {
-      modules = [
-        wrong8007.nixosModules.default
-        { services.wrong8007.enable = true; }
-      ];
-    };
-  };
-}
-```
-
-`services.wrong8007.triggers` selects the compiled-in triggers and `services.wrong8007.afterNetwork` orders the service after the network for the heartbeat. Write the parameter file yourself or with a secrets manager. It must stay out of the Nix store. Reboot after the first rebuild.
-
-### Install with DKMS
-
-DKMS rebuilds the module whenever you install a new kernel.
-
-Install `dkms` then run:
+Copy the parameter template in place (readable by root only):
 
 ```bash
-make dkms-install
+sudo install -m 0600 /usr/share/wrong8007/wrong8007.conf.example /etc/wrong8007/wrong8007.conf
 ```
 
-This installs the source under `/usr/src/wrong8007-<version>` and places `wrong8007-params` and `wrong8007.service` under `/usr/local`.
+Set `exec` to your payload and arm at least one [trigger](#triggers):
 
-**Build profiles:** DKMS builds every trigger by default. To select your own, copy a build profile to `/etc/wrong8007/build.config` (`.config` works too).
+```bash
+sudoedit /etc/wrong8007/wrong8007.conf
+```
 
-DKMS picks it up on the next build. Run `make dkms-install` again to rebuild right away.
-
-**Check parameters:**
+Check the parameters:
 
 ```bash
 sudo wrong8007-params check
 ```
 
-**Load now and on boot:**
+Load the module now and on boot:
 
 ```bash
 sudo systemctl enable --now wrong8007
 ```
 
-The service validates the parameters then loads the module with:
+[Installation](docs/install.md) covers Arch Linux, NixOS, DKMS, source builds, build profiles and removal.
 
-```bash
-modprobe -C /etc/wrong8007/wrong8007.conf wrong8007
-```
-
-Order the service after the network when you use the [heartbeat](docs/triggers/network.md#heartbeat). Run `sudo systemctl edit wrong8007` and add:
-
-```ini
-[Unit]
-Wants=network-online.target
-After=network-online.target
-```
-
-Stop the service to unload the module:
-
-```bash
-sudo systemctl stop wrong8007
-```
+> [!IMPORTANT]
+> Keep the parameters out of `/etc/modprobe.d`. Initramfs tools copy that directory into the boot image. The image is often readable by every user and `/boot` is usually left unencrypted.
 
 > [!IMPORTANT]
 > **Secure Boot:** Debian, Ubuntu and Fedora load the module only after you enroll the DKMS signing key once. [Secure Boot](docs/secure-boot.md) shows how.
 
-### Uninstall
+## Triggers
 
-```bash
-make dkms-uninstall
-```
+Each trigger is compiled in through the build profile and armed by its load parameters.
 
-The parameter configuration is left in place.
+| Trigger | Fires when | Armed by |
+|---|---|---|
+| [Keyboard](docs/triggers/keyboard.md) | A set phrase is typed | `phrase` |
+| [USB](docs/triggers/usb.md) | A listed device is inserted or removed (any other device in whitelist mode) | `usb_devices`, `whitelist` |
+| [Network](docs/triggers/network.md) | A matching IPv4 packet arrives or the heartbeat stops | `match_mac`, `match_ip`, `match_port`, `match_payload`, `heartbeat_*` |
+| [Power](docs/triggers/power.md) | A power supply goes offline or comes online | `power_supply`, `power_event` |
 
-### Unload and uninstall
+Every trigger page lists its examples and its limits. Read the limits before you rely on a trigger.
 
-Unload the module:
-
-```bash
-make remove
-```
-
-Remove the installed module:
-
-```bash
-make uninstall
-```
-
-### What happens on activation
+## What happens on activation
 
 The first trigger to fire runs the payload **once**. Later activations do nothing until the module is reloaded.
 
@@ -259,27 +120,6 @@ The kernel log shows whether the payload started. A payload that fails to start 
 
 Trigger values such as the phrase and the payload string never appear in the kernel log.
 
-## Triggers
-
-Each trigger is compiled in through the build profile and armed by its load parameters.
-
-| Trigger | Fires when | Armed by |
-|---|---|---|
-| [Keyboard](docs/triggers/keyboard.md) | A set phrase is typed | `phrase` |
-| [USB](docs/triggers/usb.md) | A listed device is inserted or removed (any other device in whitelist mode) | `usb_devices`, `whitelist` |
-| [Network](docs/triggers/network.md) | A matching IPv4 packet arrives or the heartbeat stops | `match_mac`, `match_ip`, `match_port`, `match_payload`, `heartbeat_*` |
-| [Power](docs/triggers/power.md) | A power supply goes offline or comes online | `power_supply`, `power_event` |
-
-Every trigger page lists its examples and its limits. Read the limits before you rely on a trigger.
-
-## Contributing
-
-New trigger implementations are welcome and encouraged.
-
-Before contributing, please read:
-- [Development guide](docs/development.md)
-- [Security model](docs/security-model.md)
-
 ## Payload design
 
 **Wrong Boot** defines *when* execution occurs, not *what* is executed.
@@ -288,19 +128,27 @@ For operators designing their wipe or sanitization payloads, see:
 
 - [Data destruction & Wiping](docs/dd.md): Explores the common myths, historical standards, research and practical techniques for data sanitization.
 
-### Who this project is for
+## Who this project is for
 
 - Security researchers
 - Linux kernel developers
 - High-risk environment operators
 - Incident response and contingency planning
 
-### Who this project is NOT for
+## Who this project is NOT for
 
 - Stealth malware
 - Unauthorized system access
 - Persistent implants
 - Remote command-and-control frameworks
+
+## Contributing
+
+New trigger implementations are welcome and encouraged.
+
+Before contributing, please read:
+- [Development guide](docs/development.md)
+- [Security model](docs/security-model.md)
 
 If you'd like to shape its future:
 

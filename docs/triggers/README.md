@@ -9,7 +9,7 @@ A trigger watches one kind of kernel event and reports a match to the core. The 
 | [Network](network.md) | A matching IPv4 packet arrives or the heartbeat stops | `match_mac`, `match_ip`, `match_port`, `match_payload`, `heartbeat_*` |
 | [Power](power.md) | A power supply goes offline or comes online | `power_supply`, `power_event` |
 
-Arm as many triggers as you like. The first one to fire runs the payload once. `configs/wrong8007.conf.example` shows every option and [installation](../../README.md#usage) covers the build profile and the parameter file.
+Arm as many triggers as you like. The first one to fire runs the payload once. `configs/wrong8007.conf.example` shows every option and [installation](../install.md) covers the build profile and the parameter file.
 
 Every trigger page lists its limits. Read them before you rely on a trigger.
 
