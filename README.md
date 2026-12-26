@@ -112,7 +112,7 @@ The kernel log shows whether the payload started. A payload that fails to start 
 >
 > ```sh
 > #!/bin/sh
-> /usr/local/sbin/wipe
+> /usr/local/sbin/wrong8007-action
 > logger -t wrong8007 "payload exited with status $?"
 > ```
 >
@@ -123,6 +123,14 @@ Trigger values such as the phrase and the payload string never appear in the ker
 ## Payload design
 
 **Wrong Boot** defines *when* execution occurs, not *what* is executed.
+
+[`actions/poweroff-example.sh`](actions/poweroff-example.sh) is a good first payload. It powers the machine off without waiting for services and unsaved work is lost. Disk encryption protects the data once the power is off.
+
+Install it from a copy of this repository:
+
+```bash
+sudo install -m 0755 actions/poweroff-example.sh /usr/local/sbin/wrong8007-action
+```
 
 For operators designing their wipe or sanitization payloads, see:
 

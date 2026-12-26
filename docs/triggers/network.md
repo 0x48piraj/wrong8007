@@ -14,7 +14,7 @@ The network trigger inspects incoming IPv4 packets. Every `match_` condition you
 A single UDP packet with a known payload acts as a remote kill switch:
 
 ```
-options wrong8007 exec=/usr/local/sbin/wipe match_port=1234 match_payload=MAGIC
+options wrong8007 exec=/usr/local/sbin/wrong8007-action match_port=1234 match_payload=MAGIC
 ```
 
 Build the companion tool:
@@ -34,7 +34,7 @@ Send the packet from another machine:
 The trigger fires when no packet from `heartbeat_host` arrives within `heartbeat_timeout` seconds:
 
 ```
-options wrong8007 exec=/usr/local/sbin/wipe heartbeat_host=192.168.1.1 heartbeat_interval=10 heartbeat_timeout=30
+options wrong8007 exec=/usr/local/sbin/wrong8007-action heartbeat_host=192.168.1.1 heartbeat_interval=10 heartbeat_timeout=30
 ```
 
 Any IPv4 packet from that host counts. Run this on the host to send heartbeats on purpose:

@@ -8,7 +8,7 @@ The `wrong8007` module can trigger actions when a specific **phrase** is typed o
 * Phrases hold up to 128 bytes.
 
 ```
-options wrong8007 exec=/usr/local/sbin/wipe phrase="correct horse battery"
+options wrong8007 exec=/usr/local/sbin/wrong8007-action phrase="correct horse battery"
 ```
 
 ## Limitations
