@@ -51,5 +51,7 @@ ccflags-$(CONFIG_WRONG8007_NETWORK) += -DCONFIG_WRONG8007_NETWORK=1
 ccflags-$(CONFIG_WRONG8007_POWER) += -DCONFIG_WRONG8007_POWER=1
 ccflags-$(CONFIG_WRONG8007_DEBUG) += -DDEBUG
 
+ccflags-y += $(if $(WB_PATH),-DWB_PATH=\"$(WB_PATH)\")
+
 # Optional additional compiler flags
 ccflags-y += $(WB_EXTRA_CFLAGS)

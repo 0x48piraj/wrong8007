@@ -256,6 +256,8 @@ HOME=/
 PATH=/sbin:/bin:/usr/sbin:/usr/bin
 ```
 
+The NixOS package builds with `WB_PATH` set to a path that starts at `/run/current-system/sw/bin`.
+
 The core waits only until the payload has started (`UMH_WAIT_EXEC`). The payload then runs on by itself and its exit status is never collected.
 
 | Outcome | What the core does |

@@ -100,10 +100,15 @@ static struct wrong8007_trigger *triggers[] = {
 #endif
 };
 
+/* Payload search path; a distribution can set its own at build time */
+#ifndef WB_PATH
+#define WB_PATH "/sbin:/bin:/usr/sbin:/usr/bin"
+#endif
+
 /* Environment passed to call_usermodehelper() */
 static char *env[] = {
     "HOME=/",
-    "PATH=/sbin:/bin:/usr/sbin:/usr/bin",
+    "PATH=" WB_PATH,
     NULL
 };
 

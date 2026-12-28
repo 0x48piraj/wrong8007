@@ -32,7 +32,10 @@ stdenv.mkDerivation {
 
   makeFlags =
     kernelModuleMakeFlags
-    ++ [ "KDIR=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build" ]
+    ++ [
+      "KDIR=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
+      "WB_PATH=/run/current-system/sw/bin:/bin:/usr/bin"
+    ]
     ++ lib.optional (profile != null) "PROFILE=${profile}";
 
   buildFlags = [ "build" ];

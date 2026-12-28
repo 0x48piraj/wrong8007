@@ -5,6 +5,7 @@ let
   version = import ./version.nix { inherit (pkgs) lib; };
   payload = pkgs.writeShellScript "wb-payload" ''
     echo fired >> /run/wb-fired
+    touch /run/wb-touched
   '';
   params = "options wrong8007 exec=${payload} match_port=4242";
   writeParams = "install -m 0600 /dev/null /etc/wrong8007/wrong8007.conf && echo '${params}' > /etc/wrong8007/wrong8007.conf";
@@ -50,6 +51,9 @@ in
         machine.succeed("echo x > /dev/udp/127.0.0.1/4242")
         machine.sleep(1)
         machine.succeed("test \"$(wc -l < /run/wb-fired)\" = 1")
+
+    with subtest("a payload finds system commands"):
+        machine.wait_until_succeeds("test -e /run/wb-touched", timeout=10)
 
     with subtest("loads again at boot"):
         machine.shutdown()

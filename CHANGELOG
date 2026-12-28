@@ -2,6 +2,14 @@
 
 Notable changes to Wrong Boot (wrong8007).
 
+## Unreleased
+
+### Fixes
+
+* Build on Linux 7.4
+* Payloads on NixOS not finding system commands
+* NixOS builds failing on nixpkgs versions that sign kernel modules
+
 ## 0.1.4 (2026-11-26)
 
 This release fixes a kernel crash when a packet was still in the network trigger's hook as the module unloaded. The parameter check now refuses what the kernel refuses and keeps words that may belong to a secret out of its errors.
