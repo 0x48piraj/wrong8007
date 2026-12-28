@@ -37,11 +37,15 @@ stdenv.mkDerivation {
 
   buildFlags = [ "build" ];
 
-  installPhase = ''
-    runHook preInstall
-    install -Dm444 wrong8007.ko $out/lib/modules/${kernel.modDirVersion}/extra/wrong8007.ko
-    runHook postInstall
-  '';
+  installFlags = [
+    "-C"
+    "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
+    "M=$(PWD)"
+    "INSTALL_MOD_PATH=${placeholder "out"}"
+    "INSTALL_MOD_DIR=extra"
+  ];
+
+  installTargets = [ "modules_install" ];
 
   meta = {
     description = "Programmable kernel-resident dead man's switch for last-resort execution";
