@@ -18,7 +18,7 @@
  */
 
 #include <linux/slab.h>
-#include <linux/kmod.h>
+#include <linux/umh.h>
 #include <linux/atomic.h>
 #include <linux/build_bug.h>
 #include <linux/workqueue.h>
