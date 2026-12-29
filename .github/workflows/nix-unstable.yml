@@ -1,0 +1,51 @@
+name: nixos-unstable
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: nixos-unstable
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: KVM for the NixOS test
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+
+      - name: module on the latest kernel
+        run: |
+          nix build -L --no-link --impure --expr '
+            let
+              nixpkgs = builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable";
+              system = nixpkgs.lib.nixosSystem {
+                modules = [
+                  ./nix/nixos-module.nix
+                  (
+                    { pkgs, ... }:
+                    {
+                      nixpkgs.hostPlatform = "x86_64-linux";
+                      boot.kernelPackages = pkgs.linuxPackages_latest;
+                      services.wrong8007.enable = true;
+                    }
+                  )
+                ];
+              };
+            in
+            system.config.system.modulesTree
+          '
+
+      - name: nix flake check
+        if: always()
+        run: nix flake check -L --no-write-lock-file --override-input nixpkgs github:NixOS/nixpkgs/nixos-unstable
